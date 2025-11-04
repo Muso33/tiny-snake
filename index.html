@@ -1,0 +1,158 @@
+<!-- Tiny Snake — single-file HTML game
+Controls: Arrow keys or WASD to move. Space to pause. Enter to restart after game over.
+How to run: save this as tiny-snake.html and open in any modern browser.
+Very small, no external assets. Enjoy!
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tiny Snake</title>
+  <style>
+    html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial}
+    body{display:flex;align-items:center;justify-content:center;background:#0b1220;color:#e6edf3}
+    #wrap{display:flex;flex-direction:column;align-items:center}
+    canvas{image-rendering:pixelated;background:#081018;border:6px solid #0f1724;border-radius:8px}
+    .hint{margin-top:8px;font-size:13px;opacity:.8}
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="c"></canvas>
+    <div class="hint">Arrow keys / WASD — Space to pause — Enter to restart</div>
+  </div>
+
+  <script>
+    // Configuration (tiny)
+    const SCALE = 18;            // size of a cell in pixels
+    const COLS = 20;             // grid width
+    const ROWS = 20;             // grid height
+    const SPEED = 8;             // updates per second
+
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    canvas.width = COLS * SCALE;
+    canvas.height = ROWS * SCALE;
+
+    // Game state
+    let snake = [{x: Math.floor(COLS/2), y: Math.floor(ROWS/2)}];
+    let dir = {x:1, y:0};
+    let apple = placeApple();
+    let grow = 0;
+    let score = 0;
+    let running = true;
+    let gameOver = false;
+
+    function placeApple(){
+      while(true){
+        const a = {x:rand(COLS), y:rand(ROWS)};
+        if(!snake.some(s=>s.x===a.x && s.y===a.y)) return a;
+      }
+    }
+
+    function rand(n){return Math.floor(Math.random()*n)}
+
+    function update(){
+      if(gameOver || !running) return;
+      const head = snake[0];
+      const nx = (head.x + dir.x + COLS) % COLS;
+      const ny = (head.y + dir.y + ROWS) % ROWS;
+      // Collision with self?
+      if(snake.some((s, i) => i!==0 && s.x===nx && s.y===ny)){
+        gameOver = true; running = false; return;
+      }
+      snake.unshift({x:nx,y:ny});
+      if(nx===apple.x && ny===apple.y){
+        score += 1; grow += 1; apple = placeApple();
+      }
+      if(grow>0) { grow--; } else { snake.pop(); }
+    }
+
+    function draw(){
+      // background
+      ctx.fillStyle = '#081018';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+
+      // grid (subtle)
+      ctx.strokeStyle = 'rgba(255,255,255,0.02)';
+      ctx.lineWidth = 1;
+      for(let x=0;x<=COLS;x++){ ctx.beginPath(); ctx.moveTo(x*SCALE,0); ctx.lineTo(x*SCALE,canvas.height); ctx.stroke(); }
+      for(let y=0;y<=ROWS;y++){ ctx.beginPath(); ctx.moveTo(0,y*SCALE); ctx.lineTo(canvas.width,y*SCALE); ctx.stroke(); }
+
+      // apple
+      drawCell(apple.x, apple.y, '#e84d4d');
+
+      // snake
+      for(let i=0;i<snake.length;i++){
+        drawCell(snake[i].x, snake[i].y, i===0 ? '#7efc6b' : '#3fc35a');
+      }
+
+      // UI
+      ctx.fillStyle = 'rgba(230,237,243,0.95)';
+      ctx.font = '14px system-ui,Segoe UI,Roboto';
+      ctx.fillText('Score: '+score, 8, 18);
+      if(!running && !gameOver){
+        ctx.fillStyle = 'rgba(230,237,243,0.9)';
+        ctx.fillText('PAUSED', canvas.width/2 - 26, canvas.height/2 - 6);
+      }
+      if(gameOver){
+        ctx.fillStyle = 'rgba(230,237,243,0.95)';
+        ctx.textAlign = 'center';
+        ctx.font = '18px system-ui,Segoe UI,Roboto';
+        ctx.fillText('GAME OVER — Press Enter to restart', canvas.width/2, canvas.height/2);
+        ctx.textAlign = 'start';
+      }
+    }
+
+    function drawCell(cx, cy, color){
+      ctx.fillStyle = color;
+      ctx.fillRect(cx*SCALE+1, cy*SCALE+1, SCALE-2, SCALE-2);
+    }
+
+    // Input
+    window.addEventListener('keydown', e => {
+      if(e.key === ' '){ running = !running; e.preventDefault(); return; }
+      if(e.key === 'Enter' && gameOver){ reset(); return; }
+      const k = e.key.toLowerCase();
+      const mapping = {
+        'arrowup':'up','w':'up',
+        'arrowdown':'down','s':'down',
+        'arrowleft':'left','a':'left',
+        'arrowright':'right','d':'right'
+      };
+      const dirname = mapping[k];
+      if(!dirname) return;
+      const old = dir;
+      const newDir = {up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}}[dirname];
+      // prevent reversing directly
+      if(old.x + newDir.x === 0 && old.y + newDir.y === 0) return;
+      dir = newDir;
+    });
+
+    function reset(){
+      snake = [{x: Math.floor(COLS/2), y: Math.floor(ROWS/2)}];
+      dir = {x:1,y:0};
+      apple = placeApple();
+      grow = 0; score = 0; running = true; gameOver = false;
+    }
+
+    // Game loop (time-based)
+    let last = 0;
+    function loop(ts){
+      requestAnimationFrame(loop);
+      if(!last) last = ts;
+      const elapsed = ts - last;
+      const step = 1000 / SPEED;
+      if(elapsed >= step){
+        update();
+        last = ts;
+      }
+      draw();
+    }
+
+    // Start
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
